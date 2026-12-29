@@ -1,0 +1,9 @@
+PanShu Console (磐枢)
+Based on KubeSphere Console v3.4.1
+https://github.com/kubesphere/console/tree/v3.4.1
+
+PanShu contributors modified this distribution in 2026.
+Web console for cluster operations, accelerator usage and inference services.
+See MODIFICATIONS.md for the comparison baseline and changes.
+Original attribution and licensing notices remain applicable.
+This notice is informational and does not change the license.

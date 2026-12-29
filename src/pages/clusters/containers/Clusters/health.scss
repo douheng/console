@@ -1,0 +1,147 @@
+.health {
+  background: white;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin: 0 0 16px;
+  color: #33455c;
+  box-shadow: 0 2px 6px #23314712;
+  header {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 8px 0;
+  }
+  strong {
+    color: #25354b;
+    font-size: 18px;
+    margin-right: auto;
+  }
+  button,
+  input {
+    background: #f1f5f9;
+    border: 1px solid transparent;
+    padding: 7px 12px;
+    border-radius: 6px;
+    color: #25354b;
+  }
+  button,
+  summary {
+    cursor: pointer;
+  }
+  button:hover,
+  button[aria-pressed='true'] {
+    background: #e4f6ef;
+    color: #007557;
+    border-color: #50bb91;
+  }
+  details {
+    margin: 10px 0;
+    color: #536981;
+  }
+  a {
+    color: #007557;
+  }
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  button {
+    text-align: left;
+  }
+  b {
+    display: block;
+    font-size: 18px;
+  }
+}
+.rows {
+  max-height: 260px;
+  overflow: auto;
+  button {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    margin: 2px 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.release {
+  background: #f1f6fa;
+  border-left: 3px solid #239a7b;
+  padding: 14px;
+  margin: 12px 0;
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  select,
+  button,
+  input {
+    background: white;
+    border: 1px solid #cad8e4;
+    padding: 7px;
+    border-radius: 5px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.console {
+  position: relative;
+  background: #f2f6fa;
+  padding: 12px;
+  &:fullscreen {
+    overflow: auto;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  button,
+  select,
+  input {
+    padding: 5px 10px;
+    background: white;
+    border: 1px solid #c9d6e2;
+    border-radius: 5px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button[aria-pressed='true'] {
+    background: #254462;
+    color: white;
+  }
+}
+.output {
+  max-height: 340px;
+  overflow: auto;
+  background: #182435;
+  color: white;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 14px;
+}
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 32%);
+  gap: 18px;
+  align-items: center;
+}
+@media (max-width: 1180px) {
+  .summaryGrid {
+    grid-template-columns: 1fr;
+  }
+}
