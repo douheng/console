@@ -96,6 +96,18 @@ export const getAccelerators = ({ annotations = {} }) => {
   }
 }
 
+export const hasAcceleratorInfo = (nodes, metrics) =>
+  nodes.some(
+    node =>
+      getAccelerators(node).length > 0 ||
+      getAcceleratorLabels(node, metrics).length > 0
+  )
+
+// A filtered or paginated result cannot establish that the cluster is CPU-only.
+export const needsClusterCheck = (nodes, total, params = {}) =>
+  nodes.length < total ||
+  Boolean(params.name || params.status || params.role || params.labelSelector)
+
 const nodeSample = (metrics, name, node) => {
   const result =
     metrics[name] && metrics[name].data && metrics[name].data.result

@@ -42,7 +42,13 @@ import {
   AcceleratorLabels,
   AcceleratorMemory,
 } from './AcceleratorCells'
-import { acceleratorMetrics, gpuModelMetric } from './accelerators'
+import {
+  acceleratorMetrics,
+  getAccelerators,
+  gpuModelMetric,
+  hasAcceleratorInfo,
+  needsClusterCheck,
+} from './accelerators'
 import styles from './index.scss'
 
 const MetricTypes = {
@@ -62,12 +68,18 @@ const MetricTypes = {
   module: 'nodes',
 })
 export default class Nodes extends React.Component {
+  state = { acceleratorCluster: null }
+
   store = this.props.store
 
   monitoringStore = new NodeMonitoringStore({ cluster: this.cluster })
 
   componentDidMount() {
     this.store.fetchCount(this.props.match.params)
+  }
+
+  componentWillUnmount() {
+    this.visibilityRequest = null
   }
 
   get cluster() {
@@ -183,26 +195,53 @@ export default class Nodes extends React.Component {
     }
   }
 
+  // Keep cluster-wide checks separate from the visible page and its metrics.
+  async checkClusterAccelerators(cluster) {
+    const nodes = await new NodeStore().fetchList({ cluster, limit: -1 })
+    if (hasAcceleratorInfo(nodes)) return true
+
+    const metrics = await new NodeMonitoringStore({ cluster }).fetchMetrics({
+      cluster,
+      metrics: [gpuModelMetric],
+      last: true,
+    })
+    return hasAcceleratorInfo(nodes, metrics)
+  }
+
   getData = async params => {
-    await this.store.fetchList({
+    const { cluster } = this
+    const requestId = Symbol()
+    this.visibilityRequest = requestId
+    const nodes = await this.store.fetchList({
       ...params,
       ...this.props.match.params,
     })
+    const partial = needsClusterCheck(nodes, this.store.list.total, params)
+    const hasDevices = nodes.some(node => getAccelerators(node).length > 0)
 
-    const nodes = this.store.list.data
-    const hasAccelerators = nodes.some(node =>
-      get(node, 'annotations["node.kubesphere.io/accelerators"]')
-    )
-
-    await this.monitoringStore.fetchMetrics({
-      ...this.props.match.params,
+    const metrics = await this.monitoringStore.fetchMetrics({
+      cluster,
       resources: nodes.map(node => node.name),
       metrics: Object.values(MetricTypes).concat(
         gpuModelMetric,
-        hasAccelerators ? acceleratorMetrics : []
+        hasDevices ? acceleratorMetrics : []
       ),
       last: true,
     })
+
+    if (this.visibilityRequest !== requestId) return
+    let visible = hasAcceleratorInfo(nodes, metrics)
+    if (!visible && partial) {
+      try {
+        visible = await this.checkClusterAccelerators(cluster)
+      } catch (error) {
+        // An incomplete lookup cannot invalidate a previous positive result.
+        return
+      }
+    }
+    if (this.visibilityRequest === requestId && cluster === this.cluster) {
+      this.setState({ acceleratorCluster: visible ? cluster : null })
+    }
   }
 
   getUnschedulable = record => {
@@ -279,6 +318,41 @@ export default class Nodes extends React.Component {
       {
         text: t('WORKER'),
         value: 'worker',
+      },
+    ]
+  }
+
+  getAcceleratorColumns = () => {
+    if (this.state.acceleratorCluster !== this.cluster) return []
+
+    return [
+      {
+        title: t('NODE_ACCELERATOR_LABELS'),
+        key: 'accelerator_labels',
+        isHideable: true,
+        render: record => (
+          <AcceleratorLabels
+            node={record}
+            metrics={this.monitoringStore.data}
+          />
+        ),
+      },
+      {
+        title: t('NODE_ACCELERATOR_ALLOCATION'),
+        key: 'accelerator_allocation',
+        isHideable: true,
+        render: record => <AcceleratorAllocation node={record} />,
+      },
+      {
+        title: t('NODE_ACCELERATOR_MEMORY'),
+        key: 'accelerator_memory',
+        isHideable: true,
+        render: record => (
+          <AcceleratorMemory
+            node={record}
+            metrics={this.monitoringStore.data}
+          />
+        ),
       },
     ]
   }
@@ -434,34 +508,7 @@ export default class Nodes extends React.Component {
           )
         },
       },
-      {
-        title: t('NODE_ACCELERATOR_LABELS'),
-        key: 'accelerator_labels',
-        isHideable: true,
-        render: record => (
-          <AcceleratorLabels
-            node={record}
-            metrics={this.monitoringStore.data}
-          />
-        ),
-      },
-      {
-        title: t('NODE_ACCELERATOR_ALLOCATION'),
-        key: 'accelerator_allocation',
-        isHideable: true,
-        render: record => <AcceleratorAllocation node={record} />,
-      },
-      {
-        title: t('NODE_ACCELERATOR_MEMORY'),
-        key: 'accelerator_memory',
-        isHideable: true,
-        render: record => (
-          <AcceleratorMemory
-            node={record}
-            metrics={this.monitoringStore.data}
-          />
-        ),
-      },
+      ...this.getAcceleratorColumns(),
       {
         title: t('ALLOCATED_CPU'),
         key: 'allocated_resources_cpu',

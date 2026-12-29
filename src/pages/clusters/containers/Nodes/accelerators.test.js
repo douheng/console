@@ -25,7 +25,12 @@ import {
   AcceleratorLabels,
   AcceleratorMemory,
 } from './AcceleratorCells'
-import { getAccelerators, getAcceleratorMemory } from './accelerators'
+import {
+  getAccelerators,
+  getAcceleratorMemory,
+  hasAcceleratorInfo,
+  needsClusterCheck,
+} from './accelerators'
 
 const series = (node, value) => ({
   data: { result: [{ metric: { node }, value: [1, value] }] },
@@ -103,4 +108,44 @@ test('shows GPU and NPU model labels once and omits unrelated labels', () => {
   expect(markup).not.toContain('test-zone')
   expect(markup).not.toContain('gpu.present')
   expect(markup.match(/>RTX_4090</g)).toHaveLength(1)
+})
+
+test('hides accelerator columns for empty and CPU-only clusters', () => {
+  expect(hasAcceleratorInfo([])).toBe(false)
+  expect(
+    hasAcceleratorInfo([
+      { name: 'master', labels: { zone: 'east', GPU: 'false' } },
+      { annotations: { 'node.kubesphere.io/accelerators': 'broken' } },
+      { annotations: { 'node.kubesphere.io/accelerators': '[]' } },
+    ])
+  ).toBe(false)
+})
+
+test('one model label or idle accelerator makes the group visible', () => {
+  const cpu = { name: 'master' }
+  expect(hasAcceleratorInfo([cpu, { labels: { NPU: '910C' } }])).toBe(true)
+  const annotations = {
+    'node.kubesphere.io/accelerators': JSON.stringify([
+      { resource: 'nvidia.com/gpu', kind: 'GPU', allocated: 0, allocatable: 1 },
+    ]),
+  }
+  expect(hasAcceleratorInfo([cpu, { annotations }])).toBe(true)
+})
+
+test('DCGM model data must belong to a node in the cluster', () => {
+  const metrics = {
+    node_gpu_model_info: {
+      data: { result: [{ metric: { node: 'worker', modelName: '4090' } }] },
+    },
+  }
+  expect(hasAcceleratorInfo([{ name: 'master' }], metrics)).toBe(false)
+  expect(hasAcceleratorInfo([{ name: 'worker' }], metrics)).toBe(true)
+})
+
+test('only complete unfiltered pages can rule out accelerators', () => {
+  const page = [{ name: 'master' }]
+  expect(needsClusterCheck(page, 1)).toBe(false)
+  expect(needsClusterCheck(page, 2)).toBe(true)
+  expect(needsClusterCheck(page, 1, { role: 'master' })).toBe(true)
+  expect(needsClusterCheck([], 0, { name: 'missing' })).toBe(true)
 })
