@@ -40,7 +40,7 @@
 ```powershell
 $env:HTTP_PROXY = 'http://127.0.0.1:7897'
 $env:HTTPS_PROXY = 'http://127.0.0.1:7897'
-docker build --pull --build-arg HTTP_PROXY=http://host.docker.internal:7897 --build-arg HTTPS_PROXY=http://host.docker.internal:7897 -f build/Dockerfile.douheng -t dh-console:v1.8.0 .
+docker build --pull --build-arg HTTP_PROXY=http://host.docker.internal:7897 --build-arg HTTPS_PROXY=http://host.docker.internal:7897 -f build/Dockerfile.douheng -t dh-console:v1.0.0 .
 ```
 
 命令行代理用于查询镜像仓库；容器内代理使用 `host.docker.internal` 访问 Windows 代理。构建代理参数不作为运行镜像的环境变量保留。无需代理的环境可以省略这两个构建参数及环境变量。
@@ -52,7 +52,7 @@ docker build --pull --build-arg HTTP_PROXY=http://host.docker.internal:7897 --bu
 运行端口为 `8000`。登录测试可映射到本机：
 
 ```powershell
-docker run --rm -p 127.0.0.1:30880:8000 dh-console:v1.8.0
+docker run --rm -p 127.0.0.1:30880:8000 dh-console:v1.0.0
 ```
 
 访问 `http://localhost:30880/login`。实际登录及平台操作仍需要可访问的 ks-apiserver，后端地址和其他部署配置按原有方式配置。

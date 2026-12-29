@@ -29,7 +29,7 @@ RUN mkdir -p /out/server && \
     grep -Fq 'sourceUrl: /public/douheng-console-source.tar.gz' /out/server/config.yaml
 
 FROM ${NODE_IMAGE}
-ARG DOUHENG_VERSION
+ARG DOUHENG_VERSION=v1.0.0
 ENV DOUHENG_CONSOLE_VERSION=${DOUHENG_VERSION}
 LABEL org.opencontainers.image.title="DouHeng Console" \
       org.opencontainers.image.version="${DOUHENG_VERSION}" \
