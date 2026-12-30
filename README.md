@@ -2,7 +2,19 @@
 
 [官网](https://douheng.cn/) · [使用文档](https://docs.douheng.cn/docs/) · [快速开始](https://docs.douheng.cn/docs/v1.0/start.html) · [核心仓库](https://github.com/douheng/douheng)
 
-控制台提供多集群管理、容器应用、算力中心、模型推理和运维诊断。使用前请准备配套的斗衡 API 服务。
+斗衡控制台是面向 Kubernetes 运维人员和 AI 工程师的 React Web 界面。可以在同一控制台切换集群、查看 GPU 和 NPU 的分配情况、部署推理服务，并追踪异常 Pod。控制台需要连接配套的斗衡 API 服务。
+
+## 资源使用趋势
+
+[![集群概览中的 CPU、内存和磁盘使用量及最近一小时趋势](docs/images/resource-trends.jpg)](https://docs.douheng.cn/docs/v1.0/analysis.html)
+
+这张集群概览中，CPU 使用率为 8.44%，内存为 7%，磁盘为 63%。如果收到磁盘告警，先把时间范围切到告警发生时段，点击「刷新趋势」，再进入「资源分析」对比各节点。集群汇总值可能掩盖单个节点的容量压力。
+
+| 想查什么 | 从哪里开始 |
+| --- | --- |
+| 哪个容器占用了加速卡？ | 进入[算力中心](https://docs.douheng.cn/docs/v1.0/capacity.html)，按设备型号找到节点，再核对单卡监控和容器归属 |
+| 模型部署后能否响应请求？ | 在[模型推理](https://docs.douheng.cn/docs/v1.0/models.html)中核对服务状态，再通过对话或 API 验证返回内容 |
+| 节点已就绪，为什么 Pod 仍在等待？ | 在[异常中心](https://docs.douheng.cn/docs/v1.0/diagnose.html)搜索 Pod，先看调度事件，再检查存储绑定和镜像拉取情况 |
 
 ## 部署
 
