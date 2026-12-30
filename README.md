@@ -1,8 +1,14 @@
 # 斗衡 DouHeng 控制台
 
-[官网](https://douheng.cn/) · [使用文档](https://docs.douheng.cn/docs/) · [快速开始](https://docs.douheng.cn/docs/v1.0/start.html) · [核心仓库](https://github.com/douheng/douheng)
+[官网](https://douheng.cn/) · [下载中心](https://douheng.cn/download/) · [使用文档](https://docs.douheng.cn/docs/) · [快速开始](https://docs.douheng.cn/docs/v1.0/start.html) · [核心仓库](https://github.com/douheng/douheng)
 
 斗衡控制台是面向 Kubernetes 运维人员和 AI 工程师的 React Web 界面。可以在同一控制台切换集群、查看 GPU 和 NPU 的分配情况、部署推理服务，并追踪异常 Pod。控制台需要连接配套的斗衡 API 服务。
+
+[English](README_en.md) · [版本记录](VERSIONS.md) · [路线图](ROADMAP.md) · [参与贡献](CONTRIBUTING.md)
+
+[直接获取 AMD64 / ARM64 制品与校验清单](https://github.com/douheng/douheng#快速安装)
+
+![斗衡推理演示](docs/images/inference.gif)
 
 ## 资源使用趋势
 
