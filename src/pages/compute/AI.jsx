@@ -1265,7 +1265,10 @@ function Metrics({ url, time }) {
     input: ['输入', ' Token/s'],
     output: ['输出', ' Token/s'],
     ttft: ['平均首 Token 延迟', ' ms'],
+    ttftP95: ['首 Token 延迟 P95', ' ms'],
     tpot: ['平均输出间隔', ' ms'],
+    gapP95: ['输出间隔 P95', ' ms'],
+    requestTpot: ['按请求平均每 Token 耗时', ' ms'],
     cache: ['KV Cache', '%'],
     errors: ['请求失败率', '%'],
   }

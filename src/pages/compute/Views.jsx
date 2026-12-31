@@ -10,6 +10,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import NodeMonitoring from 'stores/monitoring/node'
+import ResourceMap from './ResourceMap'
 import { Drawer, Efficiency } from './InsightPanels'
 import { estimate, capacityBreakdown } from './insights'
 import { formatGiB } from '../clusters/containers/Nodes/accelerators'
@@ -589,6 +590,7 @@ export function Overview({
           </div>
         </details>
       )}
+      <ResourceMap key={kind} nodes={list} base={base} kind={kind} />
       <Breakdown nodes={list} base={base} />
       <Trends key={cluster + kind} {...{ hours, result, kind, base }} />
     </div>

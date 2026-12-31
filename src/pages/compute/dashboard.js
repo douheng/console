@@ -73,6 +73,7 @@ export function byKind(nodes, kind) {
         resources,
         cards,
         models: models.join(' / '),
+        partitionedDevices: devices.length !== cards.length,
         expected,
         usage,
         present: !!(resources.length || devices.length || labels.length),
