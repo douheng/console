@@ -1,4 +1,9 @@
-import { plans, quickSpec, remainingCards } from './inferencePlan'
+import {
+  memoryEstimate,
+  plans,
+  quickSpec,
+  remainingCards,
+} from './inferencePlan'
 
 const gib = 2 ** 30
 const cluster = [{ name: 'pool', enabled: true }]
@@ -110,4 +115,22 @@ test('use the most restrictive global card quota without counting scoped quotas'
     )
   ).toBe(1)
   expect(remainingCards([q('3', '3')], 'huawei.com/npu')).toBe(Infinity)
+})
+
+test('cache estimate handles grouped heads, replication and old model records', () => {
+  const model = {
+    weightBytes: 12 * gib,
+    layers: 32,
+    kvHeads: 8,
+    headDim: 128,
+    heads: 32,
+  }
+  const calc = (cards, concurrent) =>
+    memoryEstimate(model, cards, 4096, concurrent, 24 * gib)
+  expect(calc(1, 1).cache).toBe(gib / 2)
+  expect(calc(2, 4).cache).toBe(gib)
+  expect(calc(16, 1).cache).toBe(calc(8, 1).cache)
+  expect(calc(1, 32).margin).toBeLessThan(0)
+  expect(calc(3, 1)).toBeNull()
+  expect(memoryEstimate({ weightBytes: gib }, 1, 4096, 1, 24 * gib)).toBeNull()
 })

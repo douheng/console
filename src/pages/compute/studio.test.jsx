@@ -3,6 +3,8 @@ import { render, unmountComponentAtNode } from 'react-dom'
 import { act, Simulate } from 'react-dom/test-utils'
 import { MemoryRouter } from 'react-router-dom'
 import AI from './AI'
+import confirmAction from './confirmAction'
+jest.mock('./confirmAction', () => jest.fn())
 import DeviceSelect from './DeviceSelect'
 
 jest.mock('utils/events', () => ({ eventKeys: {} }))
@@ -51,6 +53,8 @@ test('creates an instance without vLLM, then stops it without removing the volum
   let jobs = []
   global.request = {
     get: jest.fn(async url => {
+      if (url.includes('view=activity'))
+        return { activity: { xyz: 'quiet' }, at: '2026-01-01T00:00:00Z' }
       if (url.endsWith('/settings'))
         return {
           projects: ['demo'],
@@ -123,6 +127,24 @@ test('creates an instance without vLLM, then stops it without removing the volum
   ]
   await load('instances', 3)
   expect(root.textContent).toContain('打开 VS Code Web')
+  const timer = () =>
+    Array.from(root.querySelectorAll('button')).find(
+      b => b.textContent === '1 小时后关机'
+    )
+  confirmAction.mockResolvedValueOnce(false)
+  await act(async () => {
+    Simulate.click(timer())
+  })
+  expect(request.patch).not.toHaveBeenCalled()
+  confirmAction.mockResolvedValueOnce(true)
+  await act(async () => {
+    Simulate.click(timer())
+  })
+  const patch = request.patch.mock.calls[0][1]
+  expect(patch.metadata.resourceVersion).toBe('12')
+  expect(Object.keys(patch.spec)).toEqual(['stopAt'])
+  expect(Date.parse(patch.spec.stopAt)).toBeGreaterThan(Date.now() + 3500000)
+  request.patch.mockClear()
   await act(async () => {
     Simulate.click(
       Array.from(root.querySelectorAll('button')).find(
@@ -132,6 +154,17 @@ test('creates an instance without vLLM, then stops it without removing the volum
   })
   expect(request.patch.mock.calls[0][1].spec.replicas).toBe(0)
   expect(request.delete).not.toHaveBeenCalled()
+  jobs[0].spec.cards = 1
+  await load('instances', 3.5)
+  const inspect = Array.from(root.querySelectorAll('button')).find(b =>
+    b.textContent.includes('检查近 30')
+  )
+  await act(async () => {
+    Simulate.click(inspect)
+  })
+  expect(root.textContent).toContain('未观察到计算活动')
+  expect(request.patch).toHaveBeenCalledTimes(1)
+  jobs[0].spec.cards = 0
   jobs[0].status.phase = 'Stopped'
   await load('instances', 4)
   act(() =>

@@ -1,6 +1,34 @@
 import { available, wholeResource } from './schedule'
 
-const GiB = 2 ** 30
+import { capability } from './placement'
+
+// Advisory only. File bytes are not necessarily resident weight bytes.
+export function memoryEstimate(status, cards, context, concurrency, memory) {
+  const { weightBytes, layers, kvHeads, headDim, heads } = status || {}
+  if (
+    ![
+      weightBytes,
+      layers,
+      kvHeads,
+      headDim,
+      heads,
+      cards,
+      context,
+      concurrency,
+      memory,
+    ].every(v => Number.isSafeInteger(v) && v > 0) ||
+    heads % cards ||
+    heads % kvHeads ||
+    (kvHeads % cards && cards % kvHeads)
+  )
+    return null
+  // Two tensors per layer, two bytes per element, replicated KV heads for TP > KV.
+  const cache =
+    4 * layers * Math.max(1, kvHeads / cards) * headDim * context * concurrency
+  if (!Number.isSafeInteger(cache + weightBytes)) return null
+  const weights = weightBytes / cards
+  return { weights, cache, margin: memory * 0.9 - weights - cache }
+}
 
 // Scoped quotas require admission context. Only use unscoped limits for estimates.
 export function remainingCards(quotas, resource) {
@@ -60,17 +88,14 @@ export function plans(nodes, pools, model, engine, quotas) {
         nodes: [],
         cards: 1,
       }
-      const cards = n.cards.filter(c => c.kind === r.kind)
+      const profile = capability(n, r)
       const count = available(n)
-      const active = cards.filter(
-        c => c.memory_used_bytes >= GiB || c.utilization > 0
-      ).length
       const limit = Math.min(
         count || 0,
         pool.maxCards || 16,
         r.capacityInfo?.singlePodMax ?? 16
       )
-      const minMem = Math.min(...cards.map(c => c.memory_total_bytes))
+      const minMem = profile.minMemory
       const need = [1, 2, 4, 8, 16].find(
         x =>
           weights && (!heads || heads % x === 0) && weights <= minMem * x * 0.7
@@ -85,12 +110,9 @@ export function plans(nodes, pools, model, engine, quotas) {
         ? '未取得资源余量'
         : !limit
         ? '没有可调度整卡'
-        : cards.length !== r.allocatable ||
-          cards.some(
-            c => !(c.memory_total_bytes > 0) || c.memory_used_bytes == null
-          )
+        : !minMem
         ? '显存采集不完整'
-        : active > r.allocated
+        : profile.excess > 0
         ? '有未登记的设备占用'
         : !weights
         ? '缺少模型大小'
@@ -103,6 +125,7 @@ export function plans(nodes, pools, model, engine, quotas) {
         : ''
       if (error) plan.issues.push(`${n.name} · ${error}`)
       else {
+        plan.minMemory = Math.min(plan.minMemory || Infinity, minMem)
         plan.nodes.push(n.name)
         plan.free += count
         plan.cards = Math.max(plan.cards, need)

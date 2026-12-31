@@ -4,7 +4,7 @@ import { act, Simulate } from 'react-dom/test-utils'
 import { MemoryRouter } from 'react-router-dom'
 import { TextDecoder, TextEncoder } from 'util'
 import AI from './AI'
-import { summarize, exportSheet } from './Accounting'
+import { summarize, exportSheet, csvReport, advice } from './Accounting'
 import { stream } from './Chat'
 import { call } from './schedule'
 
@@ -269,7 +269,15 @@ test('ready model to single-card deployment submits only on explicit click', asy
   const root = document.createElement('div')
   const model = {
     metadata: { name: 'qwen', generation: 1 },
-    status: { phase: 'Ready', observedGeneration: 1, weightBytes: 4 * 2 ** 30 },
+    status: {
+      phase: 'Ready',
+      observedGeneration: 1,
+      weightBytes: 4 * 2 ** 30,
+      heads: 32,
+      kvHeads: 8,
+      headDim: 128,
+      layers: 32,
+    },
     spec: { version: 'v1' },
   }
   const node = {
@@ -322,6 +330,14 @@ test('ready model to single-card deployment submits only on explicit click', asy
     el => el.textContent === '一键部署'
   )
   expect(button.disabled).toBe(false)
+  expect(root.textContent).toContain('KV 缓存 0.50 GiB')
+  act(() =>
+    Simulate.change(root.querySelector('[aria-label="估算并发"]'), {
+      target: { value: '4' },
+    })
+  )
+  expect(root.textContent).toContain('KV 缓存 2.00 GiB')
+  expect(request.post).not.toHaveBeenCalled()
   await act(async () => {
     Simulate.click(button)
   })
@@ -401,4 +417,17 @@ test('linked service has chat and API access without a local engine or deploymen
   }
   expect(request.post).not.toHaveBeenCalled()
   unmountComponentAtNode(root)
+})
+
+test('export preserves Unicode and escapes quotes, lines and spreadsheet formula prefixes', () => {
+  expect(
+    csvReport([
+      ['项目', 'a,"b'],
+      [' =NOW()', 'x\ny'],
+    ])
+  ).toBe('\ufeff"项目","a,""b"\r\n"\' =NOW()","x\ny"')
+  expect(advice({ cards: 10, observed: 0, idle: 0 })).toContain('缺少')
+  expect(advice({ cards: 10, observed: 8, idle: 8 })).toContain('采集覆盖')
+  expect(advice({ cards: 10, observed: 10, idle: 5 })).toContain('低利用')
+  expect(advice({ cards: 10, observed: 12, idle: 6 })).toContain('重复')
 })

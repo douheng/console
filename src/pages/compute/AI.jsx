@@ -12,7 +12,7 @@ import { Link } from 'react-router-dom'
 import Chat from './Chat'
 import { TaskDetail } from './TaskTools'
 import { LinkedServices, launchStage } from './Deployment'
-import { plans, quickSpec } from './inferencePlan'
+import { plans, quickSpec, memoryEstimate } from './inferencePlan'
 import { profilesFor } from './Catalog'
 import Studio from './Studio'
 import DeviceSelect from './DeviceSelect'
@@ -287,6 +287,9 @@ export default function AI({
       {studio ? (
         <Studio
           defaults={settings.data}
+          activityUrl={
+            api + '/settings?view=activity&project=' + encodeURIComponent(ns)
+          }
           launch={launch}
           requestCapacity={requestCapacity}
           key={ns}
@@ -362,6 +365,7 @@ function Catalog({
     () => new URLSearchParams(window.location.search).get('model') || ''
   )
   const [preferred, prefer] = useState('')
+  const [concurrency, setConcurrency] = useState(1)
   const [submitted, mark] = useState('')
   const readyModels = (models.data?.items || []).filter(
     o => phase(o) === 'Ready'
@@ -506,6 +510,16 @@ function Catalog({
   const usable = candidates.filter(p => p.nodes.length && !p.issues.length)
   const choice = preferred ? usable.find(p => p.key === preferred) : usable[0]
   const modelInfo = selectedModel?.status
+  const estimate =
+    choice &&
+    memoryEstimate(
+      modelInfo,
+      choice.cards,
+      choice.context,
+      concurrency,
+      choice.minMemory
+    )
+  const gib = bytes => (bytes / 2 ** 30).toFixed(2) + ' GiB'
   const compatible = engines.filter(
     r =>
       r.id &&
@@ -779,6 +793,49 @@ function Catalog({
                       仅集群内访问。按权重不超过显存的 70%
                       估算卡数，实际依赖模型并行支持、配额和调度结果。
                     </small>
+                    {choice &&
+                      (estimate ? (
+                        <div>
+                          <label>
+                            估算并发
+                            <select
+                              aria-label="估算并发"
+                              value={concurrency}
+                              onChange={e =>
+                                setConcurrency(Number(e.target.value))
+                              }
+                            >
+                              {[1, 2, 4, 8, 16, 32].map(n => (
+                                <option key={n} value={n}>
+                                  {n}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <small>
+                            每卡估算 · 权重 {gib(estimate.weights)} · KV 缓存{' '}
+                            {gib(estimate.cache)} · 最小单卡显存{' '}
+                            {gib(choice.minMemory)}
+                          </small>
+                          <small
+                            className={
+                              estimate.margin <= 0 ? styles.note : undefined
+                            }
+                          >
+                            {estimate.margin <= 0
+                              ? '显存预算不足，建议减少并发、缩短上下文或增加卡数'
+                              : '90% 显存预算内剩余 ' + gib(estimate.margin)}
+                          </small>
+                          <small>
+                            按权重均分、每路占满上下文和 16 位 KV
+                            缓存估算，未扣除引擎与多模态开销。并发仅用于评估，不修改部署参数。
+                          </small>
+                        </div>
+                      ) : (
+                        <small>
+                          模型结构信息不足或缓存布局不适用，仅按权重估算。旧模型可重新扫描。
+                        </small>
+                      ))}
                     {choice && Number.isFinite(choice.quota) && (
                       <small>项目可申请 {choice.quota} 卡</small>
                     )}

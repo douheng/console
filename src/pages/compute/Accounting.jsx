@@ -29,6 +29,25 @@ export function summarize(items, key) {
   })
   return Array.from(groups.values()).sort((a, b) => b.cards - a.cards)
 }
+export function csvReport(rows) {
+  // Excel detects UTF-8 via BOM. Treat user-controlled formula prefixes as text.
+  const cell = value => {
+    let s = String(value)
+    if (typeof value === 'string' && /^[\s\u0000-\u001f]*[=+@-]/.test(s))
+      s = "'" + s
+    return '"' + s.replace(/"/g, '""') + '"'
+  }
+  return '\ufeff' + rows.map(row => row.map(cell).join(',')).join('\r\n')
+}
+
+export function advice({ cards, observed, idle }) {
+  if (!cards || !observed) return '缺少可关联样本'
+  if (observed > cards * 1.01 || idle > observed) return '核查重复采集或归属'
+  if (observed / cards < 0.9) return '先检查采集覆盖'
+  if (idle >= observed / 2) return '核查长期低利用任务及数据加载'
+  return '继续观察'
+}
+
 export function exportSheet(rows) {
   const escape = s =>
     String(s)
@@ -66,6 +85,8 @@ export function Usage({ section, api, time }) {
     '采集卡时',
     '平均利用率',
     '低利用率卡时',
+    '采集覆盖率',
+    ...(section === 'efficiency' ? ['优化建议'] : []),
   ]
   const round = v => Number(v.toFixed(2))
   const rows = list.map(r => [
@@ -74,6 +95,8 @@ export function Usage({ section, api, time }) {
     round(r.observed),
     r.observed ? `${round(r.busy / r.observed)}%` : '—',
     r.observed ? round(r.idle) : '—',
+    r.cards && r.observed ? round((100 * r.observed) / r.cards) + '%' : '—',
+    ...(section === 'efficiency' ? [advice(r)] : []),
   ])
   return (
     <div className={styles.schedule}>
@@ -138,6 +161,25 @@ export function Usage({ section, api, time }) {
             >
               导出 Excel XML
             </button>
+            <button
+              disabled={!rows.length}
+              onClick={() =>
+                saveAs(
+                  new Blob(
+                    [
+                      csvReport([
+                        ['统计周期', ...header],
+                        ...rows.map(row => [period, ...row]),
+                      ]),
+                    ],
+                    { type: 'text/csv;charset=utf-8' }
+                  ),
+                  '算力统计-' + section + '-' + group + '-' + period + '.csv'
+                )
+              }
+            >
+              导出 CSV
+            </button>
           </div>
         </h2>
         <table>
@@ -178,6 +220,12 @@ export function Usage({ section, api, time }) {
           样本统计，低于 10%
           计入低利用率卡时。缺失样本不补零，用户取自创建者注解，数据仅供分析。
         </small>
+        {section === 'efficiency' && (
+          <small>
+            采集卡时不足分配卡时的 90%
+            时优先排查监控。覆盖充分且低利用率卡时达到采集卡时一半时建议核查，统计结果不触发关机。
+          </small>
+        )}
       </section>
     </div>
   )

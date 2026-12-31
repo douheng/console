@@ -590,7 +590,21 @@ export function Overview({
           </div>
         </details>
       )}
-      <ResourceMap key={kind} nodes={list} base={base} kind={kind} />
+      <ResourceMap
+        key={kind}
+        nodes={list}
+        base={base}
+        kind={kind}
+        cluster={cluster}
+        historyReady={
+          result.idle != null &&
+          !result.error &&
+          !result.partial &&
+          !result.missing
+        }
+        idleCards={idleCards}
+        windowLabel={period(hours)}
+      />
       <Breakdown nodes={list} base={base} />
       <Trends key={cluster + kind} {...{ hours, result, kind, base }} />
     </div>

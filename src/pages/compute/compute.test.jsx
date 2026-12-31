@@ -4,6 +4,10 @@ import { act, Simulate } from 'react-dom/test-utils'
 import { MemoryRouter, Route } from 'react-router-dom'
 import Compute, { ComputeMenu, shared } from './index'
 import Assignments from './Assignments'
+import ResourceMap from './ResourceMap'
+import { saveAs } from 'file-saver'
+
+jest.mock('file-saver', () => ({ saveAs: jest.fn() }))
 import {
   activity,
   liveActivity,
@@ -727,4 +731,50 @@ it('shares concurrent queries, expires results and retries failed loads', async 
   await expect(query()).rejects.toThrow('offline')
   await expect(query()).resolves.toBe(2)
   expect(load).toHaveBeenCalledTimes(3)
+})
+
+test('optimization download follows pool selection and preserves unknown values', async () => {
+  const root = document.createElement('div')
+  const nodes = ['a', 'b'].map(pool => ({
+    pool,
+    name: 'node-' + pool,
+    resources: [],
+    cards: [],
+  }))
+  act(() => {
+    render(
+      <MemoryRouter>
+        <ResourceMap
+          nodes={nodes}
+          base="/compute/default"
+          kind="GPU"
+          cluster="default"
+          windowLabel="1 小时"
+        />
+      </MemoryRouter>,
+      root
+    )
+  })
+  act(() =>
+    Simulate.change(root.querySelector('[aria-label="热力图资源池"]'), {
+      target: { value: 'b' },
+    })
+  )
+  act(() => Simulate.click(root.querySelector('button')))
+  const [blob, filename] = saveAs.mock.calls[saveAs.mock.calls.length - 1]
+  expect(filename).toBe('GPU-资源优化.json')
+  const text = await new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = reject
+    reader.readAsText(blob)
+  })
+  const report = JSON.parse(text)
+  expect(report.nodes).toHaveLength(1)
+  expect(report.nodes[0]).toMatchObject({
+    name: 'node-b',
+    eligible: null,
+    confirmedIdleCards: null,
+  })
+  unmountComponentAtNode(root)
 })

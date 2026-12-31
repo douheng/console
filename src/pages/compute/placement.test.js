@@ -1,4 +1,4 @@
-import { placement, deviceState } from './placement'
+import { placement, deviceState, capability } from './placement'
 
 function node(eligible, singlePodMax = eligible) {
   return {
@@ -43,4 +43,38 @@ test('missing telemetry differs from zero and memory activity', () => {
   expect(deviceState({ utilization: 0 }).label).toBe('0%')
   expect(deviceState({ utilization: 101 }).active).toBe(false)
   expect(deviceState({ memory_used_bytes: 2 ** 30 }).active).toBe(true)
+})
+
+test('whole-card profile requires matching vendor telemetry and valid memory pairs', () => {
+  const r = {
+    kind: 'NPU',
+    resource: 'huawei.com/npu',
+    allocatable: 1,
+    allocated: 0,
+  }
+  const n = {
+    resources: [r],
+    cards: [
+      { kind: 'GPU' },
+      {
+        kind: 'NPU',
+        memory_total_bytes: 80,
+        memory_used_bytes: 2,
+        process_count: 2,
+      },
+    ],
+  }
+  expect(capability(n, r)).toMatchObject({
+    minMemory: 80,
+    excess: 1,
+    complete: true,
+  })
+  n.cards[1].memory_used_bytes = 81
+  expect(capability(n, r).minMemory).toBeNull()
+  n.cards[1].partition = true
+  expect(capability(n, r)).toMatchObject({
+    whole: false,
+    minMemory: null,
+    excess: null,
+  })
 })

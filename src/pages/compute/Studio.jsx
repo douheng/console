@@ -132,6 +132,7 @@ export default function Studio({
   images,
   defaults,
   requestCapacity,
+  activityUrl,
   launch,
   root,
 }) {
@@ -149,6 +150,11 @@ export default function Studio({
     const fetched = recent[item.metadata.uid]
     return fetched && fetched.source === item ? fetched.value : item
   })
+  const [inspect, setInspect] = useState(false)
+  const canInspect =
+    !volumes &&
+    instances.some(i => i.spec.cards > 0 && i.status?.phase === 'Ready')
+  const activity = useData(inspect && canInspect && activityUrl, time)
   const claims = disks.data?.items || []
   const [draft, set] = useState(null)
   const [tracked, track] = useState('')
@@ -322,6 +328,25 @@ export default function Studio({
         resourceVersion: o.metadata.resourceVersion,
       },
     })
+  }
+  async function scheduleStop(o) {
+    const previous = o.spec.stopAt && Date.parse(o.spec.stopAt)
+    const now = Date.now()
+    if (o.spec.stopAt && !(previous > now)) {
+      warn('关机时间已到或无效，请刷新实例状态。')
+      return
+    }
+    const stopAt = new Date((previous || now) + 3600000)
+    const ok = await confirmAction(
+      '实例 ' +
+        name(o) +
+        ' 将于 ' +
+        stopAt.toLocaleString() +
+        ' 自动关机。请先保存训练状态和工作空间文件，未保存的进程将终止。'
+    )
+    if (ok && Date.now() < (previous || stopAt.getTime()))
+      change(o, { stopAt: stopAt.toISOString() })
+    else if (ok) warn('关机时间已到，请刷新实例状态。')
   }
   function change(o, spec) {
     perform('patch', `${api}/${name(o)}`, {
@@ -507,6 +532,24 @@ export default function Studio({
           {volumes ? '前往开发实例' : '管理工作空间'} →
         </Link>
       </p>
+      {canInspect && (
+        <div>
+          <button aria-pressed={inspect} onClick={() => setInspect(!inspect)}>
+            {inspect ? '收起活动检查' : '检查近 30 分钟算力活动'}
+          </button>
+          {inspect && (
+            <small>
+              {activity.error ||
+                (!activity.data
+                  ? '正在核对设备采样…'
+                  : !activity.data.activity
+                  ? '当前集群未提供实例活动检查'
+                  : new Date(activity.data.at).toLocaleString() +
+                    ' · 仅核对加速卡计算采样。数据准备、保存检查点等工作可能仍在进行，关机前请与使用者确认。')}
+            </small>
+          )}
+        </div>
+      )}
       {!volumes &&
         jobs.data &&
         disks.data &&
@@ -803,6 +846,18 @@ export default function Studio({
                           先检查工作空间是否已绑定，再核对镜像和算力余量。关机后可调整规格重新启动。
                         </small>
                       )}
+                      {inspect &&
+                        state === 'Ready' &&
+                        d.cards > 0 &&
+                        activity.data?.activity && (
+                          <small>
+                            {{
+                              quiet: '近 30 分钟未观察到计算活动，建议核查',
+                              active: '近 30 分钟有计算活动',
+                            }[activity.data.activity[o.metadata.uid]] ||
+                              '运行时长或采样不足，无法判断'}
+                          </small>
+                        )}
                       {d.stopAt && !stopped && (
                         <small>
                           关机时间 {new Date(d.stopAt).toLocaleString()}
@@ -828,6 +883,16 @@ export default function Studio({
                         >
                           {stopped ? '开机' : '关机'}
                         </button>
+                        {state === 'Ready' &&
+                          d.replicas === 1 &&
+                          !o.metadata.deletionTimestamp && (
+                            <button
+                              disabled={busy || !o.metadata.resourceVersion}
+                              onClick={() => scheduleStop(o)}
+                            >
+                              {d.stopAt ? '延长 1 小时' : '1 小时后关机'}
+                            </button>
+                          )}
                         {stopped && (
                           <button
                             disabled={busy}
